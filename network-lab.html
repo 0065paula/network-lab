@@ -1,0 +1,998 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>网络诊断实验室 - Paula 的 Mac mini</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-primary: #0a0a0f;
+            --bg-secondary: #12121a;
+            --bg-card: #1a1a25;
+            --bg-hover: #252535;
+            --accent-primary: #6366f1;
+            --accent-secondary: #8b5cf6;
+            --accent-success: #10b981;
+            --accent-warning: #f59e0b;
+            --accent-error: #ef4444;
+            --accent-info: #06b6d4;
+            --text-primary: #f1f5f9;
+            --text-secondary: #94a3b8;
+            --text-muted: #64748b;
+            --border: #2d2d3d;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            line-height: 1.6;
+            min-height: 100vh;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 2rem;
+        }
+
+        header {
+            text-align: center;
+            padding: 3rem 0;
+            background: linear-gradient(180deg, var(--bg-secondary) 0%, var(--bg-primary) 100%);
+            border-bottom: 1px solid var(--border);
+        }
+
+        h1 {
+            font-size: 2.5rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 0.5rem;
+        }
+
+        .subtitle {
+            color: var(--text-secondary);
+            font-size: 1.1rem;
+        }
+
+        .device-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            background: var(--bg-card);
+            padding: 0.5rem 1rem;
+            border-radius: 2rem;
+            font-size: 0.875rem;
+            color: var(--text-secondary);
+            margin-top: 1rem;
+            border: 1px solid var(--border);
+        }
+
+        .device-badge::before {
+            content: '🖥️';
+        }
+
+        .section {
+            margin: 3rem 0;
+        }
+
+        .section-title {
+            font-size: 1.5rem;
+            font-weight: 600;
+            margin-bottom: 1.5rem;
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+
+        .section-title::before {
+            content: '';
+            width: 4px;
+            height: 1.5rem;
+            background: linear-gradient(180deg, var(--accent-primary), var(--accent-secondary));
+            border-radius: 2px;
+        }
+
+        .network-map {
+            background: var(--bg-card);
+            border-radius: 1rem;
+            padding: 2rem;
+            border: 1px solid var(--border);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .network-map::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: 
+                radial-gradient(circle at 20% 50%, rgba(99, 102, 241, 0.1) 0%, transparent 50%),
+                radial-gradient(circle at 80% 50%, rgba(139, 92, 246, 0.1) 0%, transparent 50%);
+            pointer-events: none;
+        }
+
+        .topology {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 1rem;
+            position: relative;
+            z-index: 1;
+        }
+
+        .node {
+            background: var(--bg-secondary);
+            border: 2px solid var(--border);
+            border-radius: 1rem;
+            padding: 1.5rem;
+            text-align: center;
+            min-width: 140px;
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+
+        .node:hover {
+            border-color: var(--accent-primary);
+            transform: translateY(-2px);
+            box-shadow: 0 10px 40px rgba(99, 102, 241, 0.2);
+        }
+
+        .node.active {
+            border-color: var(--accent-success);
+            background: rgba(16, 185, 129, 0.1);
+        }
+
+        .node.error {
+            border-color: var(--accent-error);
+            background: rgba(239, 68, 68, 0.1);
+            animation: pulse-error 2s infinite;
+        }
+
+        @keyframes pulse-error {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.4); }
+            50% { box-shadow: 0 0 20px 5px rgba(239, 68, 68, 0.2); }
+        }
+
+        .node-icon {
+            font-size: 2rem;
+            margin-bottom: 0.5rem;
+        }
+
+        .node-label {
+            font-weight: 600;
+            font-size: 0.875rem;
+        }
+
+        .node-status {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            margin-top: 0.25rem;
+        }
+
+        .connection {
+            flex: 1;
+            height: 2px;
+            background: var(--border);
+            position: relative;
+        }
+
+        .connection.active {
+            background: linear-gradient(90deg, var(--accent-success), var(--accent-success));
+        }
+
+        .connection.error {
+            background: linear-gradient(90deg, var(--accent-error), var(--accent-error));
+        }
+
+        .connection::after {
+            content: '';
+            position: absolute;
+            right: 0;
+            top: 50%;
+            transform: translateY(-50%);
+            border: 6px solid transparent;
+            border-left-color: var(--border);
+        }
+
+        .connection.active::after {
+            border-left-color: var(--accent-success);
+        }
+
+        .connection.error::after {
+            border-left-color: var(--accent-error);
+        }
+
+        .packet {
+            position: absolute;
+            width: 8px;
+            height: 8px;
+            background: var(--accent-success);
+            border-radius: 50%;
+            animation: packet-flow 2s linear infinite;
+        }
+
+        .connection.error .packet {
+            background: var(--accent-error);
+            animation: packet-flow 2s linear infinite, packet-die 2s linear infinite;
+        }
+
+        @keyframes packet-flow {
+            0% { left: 0; }
+            100% { left: calc(100% - 8px); }
+        }
+
+        @keyframes packet-die {
+            0%, 80% { opacity: 1; }
+            100% { opacity: 0; }
+        }
+
+        .detail-panel {
+            background: var(--bg-secondary);
+            border-radius: 0.75rem;
+            padding: 1.5rem;
+            margin-top: 1.5rem;
+            border: 1px solid var(--border);
+        }
+
+        .detail-panel h3 {
+            font-size: 1rem;
+            margin-bottom: 1rem;
+            color: var(--accent-info);
+        }
+
+        .code-block {
+            background: #0d0d14;
+            border-radius: 0.5rem;
+            padding: 1rem;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.8rem;
+            overflow-x: auto;
+            border: 1px solid var(--border);
+        }
+
+        .code-block .comment { color: var(--text-muted); }
+        .code-block .keyword { color: var(--accent-secondary); }
+        .code-block .string { color: var(--accent-success); }
+        .code-block .error { color: var(--accent-error); }
+
+        .cards-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 1.5rem;
+        }
+
+        .card {
+            background: var(--bg-card);
+            border-radius: 1rem;
+            padding: 1.5rem;
+            border: 1px solid var(--border);
+            transition: all 0.3s ease;
+        }
+
+        .card:hover {
+            border-color: var(--accent-primary);
+            transform: translateY(-2px);
+        }
+
+        .card-header {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            margin-bottom: 1rem;
+        }
+
+        .card-icon {
+            width: 40px;
+            height: 40px;
+            background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
+            border-radius: 0.75rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.25rem;
+        }
+
+        .card-title {
+            font-weight: 600;
+            font-size: 1.1rem;
+        }
+
+        .card-content {
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+        }
+
+        .diagnosis-flow {
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+        }
+
+        .flow-step {
+            display: flex;
+            align-items: flex-start;
+            gap: 1rem;
+            padding: 1rem;
+            background: var(--bg-secondary);
+            border-radius: 0.75rem;
+            border: 1px solid var(--border);
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .flow-step:hover {
+            background: var(--bg-hover);
+        }
+
+        .flow-step.completed {
+            border-color: var(--accent-success);
+        }
+
+        .flow-step.failed {
+            border-color: var(--accent-error);
+        }
+
+        .step-number {
+            width: 32px;
+            height: 32px;
+            background: var(--accent-primary);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 600;
+            font-size: 0.875rem;
+            flex-shrink: 0;
+        }
+
+        .step-content {
+            flex: 1;
+        }
+
+        .step-title {
+            font-weight: 600;
+            margin-bottom: 0.25rem;
+        }
+
+        .step-desc {
+            font-size: 0.875rem;
+            color: var(--text-secondary);
+        }
+
+        .step-result {
+            margin-top: 0.5rem;
+            padding: 0.5rem 0.75rem;
+            background: var(--bg-card);
+            border-radius: 0.5rem;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.8rem;
+        }
+
+        .step-result.success {
+            color: var(--accent-success);
+            border-left: 3px solid var(--accent-success);
+        }
+
+        .step-result.fail {
+            color: var(--accent-error);
+            border-left: 3px solid var(--accent-error);
+        }
+
+        .interactive-demo {
+            background: var(--bg-card);
+            border-radius: 1rem;
+            padding: 2rem;
+            border: 1px solid var(--border);
+        }
+
+        .demo-controls {
+            display: flex;
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+            flex-wrap: wrap;
+        }
+
+        .btn {
+            padding: 0.75rem 1.5rem;
+            border: none;
+            border-radius: 0.5rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-size: 0.9rem;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
+            color: white;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(99, 102, 241, 0.4);
+        }
+
+        .btn-secondary {
+            background: var(--bg-hover);
+            color: var(--text-primary);
+            border: 1px solid var(--border);
+        }
+
+        .btn-secondary:hover {
+            background: var(--border);
+        }
+
+        .terminal {
+            background: #0d0d14;
+            border-radius: 0.75rem;
+            padding: 1.5rem;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.85rem;
+            min-height: 200px;
+            border: 1px solid var(--border);
+        }
+
+        .terminal-line {
+            margin-bottom: 0.5rem;
+            opacity: 0;
+            animation: fade-in 0.3s forwards;
+        }
+
+        @keyframes fade-in {
+            to { opacity: 1; }
+        }
+
+        .terminal-prompt {
+            color: var(--accent-success);
+        }
+
+        .terminal-command {
+            color: var(--text-primary);
+        }
+
+        .terminal-output {
+            color: var(--text-secondary);
+            margin-left: 1rem;
+        }
+
+        .terminal-error {
+            color: var(--accent-error);
+        }
+
+        .terminal-success {
+            color: var(--accent-success);
+        }
+
+        .knowledge-tabs {
+            display: flex;
+            gap: 0.5rem;
+            margin-bottom: 1.5rem;
+            border-bottom: 1px solid var(--border);
+            padding-bottom: 1rem;
+        }
+
+        .tab {
+            padding: 0.5rem 1rem;
+            background: transparent;
+            border: none;
+            color: var(--text-secondary);
+            cursor: pointer;
+            border-radius: 0.5rem;
+            transition: all 0.3s ease;
+        }
+
+        .tab:hover {
+            color: var(--text-primary);
+            background: var(--bg-hover);
+        }
+
+        .tab.active {
+            color: var(--accent-primary);
+            background: rgba(99, 102, 241, 0.1);
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        .highlight-box {
+            background: linear-gradient(135deg, rgba(99, 102, 241, 0.1), rgba(139, 92, 246, 0.1));
+            border: 1px solid var(--accent-primary);
+            border-radius: 0.75rem;
+            padding: 1rem;
+            margin: 1rem 0;
+        }
+
+        .highlight-box h4 {
+            color: var(--accent-primary);
+            margin-bottom: 0.5rem;
+        }
+
+        @media (max-width: 768px) {
+            .topology {
+                flex-direction: column;
+            }
+            
+            .connection {
+                width: 2px;
+                height: 40px;
+            }
+            
+            .connection::after {
+                right: 50%;
+                top: 100%;
+                transform: translateX(50%);
+                border: 6px solid transparent;
+                border-top-color: var(--border);
+                border-left-color: transparent;
+            }
+            
+            .connection.active::after {
+                border-top-color: var(--accent-success);
+                border-left-color: transparent;
+            }
+            
+            .connection.error::after {
+                border-top-color: var(--accent-error);
+                border-left-color: transparent;
+            }
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>🌐 网络诊断实验室</h1>
+        <p class="subtitle">用可视化方式理解网络，轻松排查连接问题</p>
+        <div class="device-badge">Paula 的 Mac mini · Clash Verge · TUN 模式</div>
+    </header>
+
+    <div class="container">
+        <!-- 网络拓扑可视化 -->
+        <section class="section">
+            <h2 class="section-title">你家网络的实时状态</h2>
+            <div class="network-map">
+                <div class="topology">
+                    <div class="node active" onclick="showNodeDetail('local')">
+                        <div class="node-icon">💻</div>
+                        <div class="node-label">Mac mini</div>
+                        <div class="node-status">本地正常</div>
+                    </div>
+                    <div class="connection active">
+                        <div class="packet"></div>
+                    </div>
+                    <div class="node active" onclick="showNodeDetail('clash')">
+                        <div class="node-icon">⚡</div>
+                        <div class="node-label">Clash Verge</div>
+                        <div class="node-status">TUN 运行中</div>
+                    </div>
+                    <div class="connection error">
+                        <div class="packet"></div>
+                    </div>
+                    <div class="node error" onclick="showNodeDetail('proxy')">
+                        <div class="node-icon">🔴</div>
+                        <div class="node-label">AI 代理节点</div>
+                        <div class="node-status">连接超时</div>
+                    </div>
+                    <div class="connection error">
+                        <div class="packet"></div>
+                    </div>
+                    <div class="node" onclick="showNodeDetail('gemini')">
+                        <div class="node-icon">🤖</div>
+                        <div class="node-label">Gemini</div>
+                        <div class="node-status">无法访问</div>
+                    </div>
+                </div>
+                
+                <div class="detail-panel" id="nodeDetail">
+                    <h3>点击上方节点查看详情</h3>
+                    <p style="color: var(--text-secondary);">每个节点代表网络中的一个关键环节，点击可以了解它的作用和当前状态。</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- 问题诊断流程 -->
+        <section class="section">
+            <h2 class="section-title">你的问题诊断记录</h2>
+            <div class="diagnosis-flow">
+                <div class="flow-step completed" onclick="toggleStep(this)">
+                    <div class="step-number">1</div>
+                    <div class="step-content">
+                        <div class="step-title">检查基础连接</div>
+                        <div class="step-desc">验证能否 ping 通 Google</div>
+                        <div class="step-result success">
+                            ✅ 终端可以 ping 通 google.com<br>
+                            ✅ 浏览器可以打开 Google
+                        </div>
+                    </div>
+                </div>
+                <div class="flow-step completed" onclick="toggleStep(this)">
+                    <div class="step-number">2</div>
+                    <div class="step-content">
+                        <div class="step-title">定位问题范围</div>
+                        <div class="step-desc">对比 Google 和 Gemini 的访问情况</div>
+                        <div class="step-result success">
+                            ✅ Google 正常 → 代理基础工作正常<br>
+                            ❌ Gemini 失败 → 特定路由/节点问题
+                        </div>
+                    </div>
+                </div>
+                <div class="flow-step failed" onclick="toggleStep(this)">
+                    <div class="step-number">3</div>
+                    <div class="step-content">
+                        <div class="step-title">分析 Clash 日志</div>
+                        <div class="step-desc">查看 mihomo 核心日志</div>
+                        <div class="step-result fail">
+                            🔴 节点 96075c3.ikauqh.sbs:20262<br>
+                            🔴 dial tcp 103.85.87.115:20262: i/o timeout<br>
+                            🔴 AI 策略组的所有连接都超时
+                        </div>
+                    </div>
+                </div>
+                <div class="flow-step" onclick="toggleStep(this)">
+                    <div class="step-number">4</div>
+                    <div class="step-content">
+                        <div class="step-title">解决方案</div>
+                        <div class="step-desc">更换 AI 策略组的代理节点</div>
+                        <div class="step-result" style="border-left-color: var(--accent-warning);">
+                            💡 在 Clash Verge → 代理 → AI 组<br>
+                            💡 切换到其他可用节点（HK/SG/JP）<br>
+                            💡 或修改规则让 Gemini 走其他策略
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 基础知识卡片 -->
+        <section class="section">
+            <h2 class="section-title">网络基础知识</h2>
+            <div class="knowledge-tabs">
+                <button class="tab active" onclick="switchTab('dns')">DNS 解析</button>
+                <button class="tab" onclick="switchTab('proxy')">代理模式</button>
+                <button class="tab" onclick="switchTab('tun')">TUN 模式</button>
+                <button class="tab" onclick="switchTab('route')">路由规则</button>
+            </div>
+            
+            <div class="tab-content active" id="tab-dns">
+                <div class="cards-grid">
+                    <div class="card">
+                        <div class="card-header">
+                            <div class="card-icon">🌐</div>
+                            <div class="card-title">什么是 DNS？</div>
+                        </div>
+                        <div class="card-content">
+                            DNS（域名系统）就像互联网的电话簿，把人类易读的域名（如 google.com）转换成计算机需要的 IP 地址（如 142.250.80.46）。
+                        </div>
+                    </div>
+                    <div class="card">
+                        <div class="card-header">
+                            <div class="card-icon">🎭</div>
+                            <div class="card-title">Fake-IP 模式</div>
+                        </div>
+                        <div class="card-content">
+                            Clash TUN 模式使用 Fake-IP（如 198.18.x.x）作为占位符。这样可以在本地快速响应 DNS 查询，实际连接时再解析真实 IP，提高速度并避免 DNS 污染。
+                        </div>
+                    </div>
+                    <div class="card">
+                        <div class="card-header">
+                            <div class="card-icon">🔍</div>
+                            <div class="card-title">排查 DNS 问题</div>
+                        </div>
+                        <div class="card-content">
+                            <code>dig google.com</code> 或 <code>nslookup google.com</code> 可以查看域名解析结果。如果解析到错误的 IP，可能是 DNS 被劫持。
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="tab-content" id="tab-proxy">
+                <div class="cards-grid">
+                    <div class="card">
+                        <div class="card-header">
+                            <div class="card-icon">🚪</div>
+                            <div class="card-title">HTTP 代理</div>
+                        </div>
+                        <div class="card-content">
+                            浏览器通过特定端口（如 7890）连接代理服务器。只有支持代理设置的应用才能使用，系统底层流量不会走代理。
+                        </div>
+                    </div>
+                    <div class="card">
+                        <div class="card-header">
+                            <div class="card-icon">🧦</div>
+                            <div class="card-title">SOCKS5 代理</div>
+                        </div>
+                        <div class="card-content">
+                            比 HTTP 代理更底层，支持 UDP 和更多协议。很多应用都支持 SOCKS5，但仍需单独配置。
+                        </div>
+                    </div>
+                    <div class="card">
+                        <div class="card-header">
+                            <div class="card-icon">🔒</div>
+                            <div class="card-title">为什么需要 TUN？</div>
+                        </div>
+                        <div class="card-content">
+                            TUN（虚拟网卡）可以拦截系统所有流量，无需每个应用单独配置代理。适合命令行工具、游戏等不支持代理的应用。
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="tab-content" id="tab-tun">
+                <div class="cards-grid">
+                    <div class="card">
+                        <div class="card-header">
+                            <div class="card-icon">🎛️</div>
+                            <div class="card-title">TUN 工作原理</div>
+                        </div>
+                        <div class="card-content">
+                            Clash 创建一个虚拟网络接口（如 utun），将系统流量重定向到它。然后根据规则决定：直连、走代理、还是拦截。
+                        </div>
+                    </div>
+                    <div class="card">
+                        <div class="card-header">
+                            <div class="card-icon">⚡</div>
+                            <div class="card-title">198.18.x.x 是什么？</div>
+                        </div>
+                        <div class="card-content">
+                            这是 RFC 规定的测试网段。Clash 用它作为"假 IP"响应本地 DNS 查询，实际连接时再告诉远程服务器真实域名（SNI），绕过 DNS 污染。
+                        </div>
+                    </div>
+                    <div class="card">
+                        <div class="card-header">
+                            <div class="card-icon">🔄</div>
+                            <div class="card-title">TUN vs 系统代理</div>
+                        </div>
+                        <div class="card-content">
+                            TUN 模式：所有流量都经过 Clash<br>
+                            系统代理：只有遵守系统设置的应用才走代理<br>
+                            通常 TUN 更彻底，但可能增加延迟。
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="tab-content" id="tab-route">
+                <div class="cards-grid">
+                    <div class="card">
+                        <div class="card-header">
+                            <div class="card-icon">📋</div>
+                            <div class="card-title">规则匹配顺序</div>
+                        </div>
+                        <div class="card-content">
+                            Clash 从上到下匹配规则，第一个匹配的生效。常见规则类型：DOMAIN（域名）、DOMAIN-SUFFIX（域名后缀）、IP-CIDR（IP 段）、GEOIP（地理位置）。
+                        </div>
+                    </div>
+                    <div class="card">
+                        <div class="card-header">
+                            <div class="card-icon">🎯</div>
+                            <div class="card-title">策略组（Proxy Group）</div>
+                        </div>
+                        <div class="card-content">
+                            将多个节点分组，如 AI（ChatGPT/Gemini）、Streaming（Netflix）、Auto（自动选择）。规则指向策略组，策略组再决定用哪个节点。
+                        </div>
+                    </div>
+                    <div class="card">
+                        <div class="card-header">
+                            <div class="card-icon">🐛</div>
+                            <div class="card-title">你的问题</div>
+                        </div>
+                        <div class="card-content">
+                            <code>gemini.google.com</code> 匹配了 AI 策略组，但 AI 组当前选中的节点 <code>96075c3.ikauqh.sbs</code> 已经失效。需要切换到同组的其他节点。
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 交互式终端模拟 -->
+        <section class="section">
+            <h2 class="section-title">网络诊断工具箱</h2>
+            <div class="interactive-demo">
+                <div class="demo-controls">
+                    <button class="btn btn-primary" onclick="runCommand('ping')">🔍 Ping 测试</button>
+                    <button class="btn btn-primary" onclick="runCommand('curl')">🌐 Curl 请求</button>
+                    <button class="btn btn-primary" onclick="runCommand('traceroute')">🛤️ Traceroute</button>
+                    <button class="btn btn-secondary" onclick="clearTerminal()">🗑️ 清空</button>
+                </div>
+                <div class="terminal" id="terminal">
+                    <div class="terminal-line">
+                        <span class="terminal-prompt">$</span>
+                        <span class="terminal-command">欢迎进入网络诊断终端！点击上方按钮模拟常用诊断命令。</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 快速排查清单 -->
+        <section class="section">
+            <h2 class="section-title">快速排查清单</h2>
+            <div class="highlight-box">
+                <h4>🚨 遇到类似问题时的检查顺序：</h4>
+                <ol style="margin-left: 1.5rem; color: var(--text-secondary);">
+                    <li><strong>确认基础连接：</strong>能否 ping 通 8.8.8.8？能否打开百度？</li>
+                    <li><strong>定位问题域：</strong>是所有网站都不行，还是只有特定网站？</li>
+                    <li><strong>检查代理日志：</strong>Clash Verge → 日志，看具体错误信息</li>
+                    <li><strong>测试不同节点：</strong>切换到同一策略组的其他节点</li>
+                    <li><strong>检查规则匹配：</strong>确认域名是否被正确分类</li>
+                    <li><strong>尝试其他模式：</strong>关闭 TUN，改用系统代理测试</li>
+                </ol>
+            </div>
+        </section>
+    </div>
+
+    <script>
+        // 节点详情展示
+        const nodeDetails = {
+            local: {
+                title: '💻 Mac mini（本地设备）',
+                content: `
+                    <p><strong>你的设备信息：</strong></p>
+                    <ul style="margin: 1rem 0; color: var(--text-secondary);">
+                        <li>操作系统：macOS</li>
+                        <li>代理客户端：Clash Verge Rev</li>
+                        <li>当前模式：TUN 模式（系统级代理）</li>
+                        <li>虚拟网卡：utun（198.18.0.0/15 网段）</li>
+                    </ul>
+                    <p style="color: var(--text-secondary);">
+                        <strong>状态：</strong>本地网络正常，可以 ping 通外网，说明物理连接没问题。
+                    </p>
+                `
+            },
+            clash: {
+                title: '⚡ Clash Verge（代理核心）',
+                content: `
+                    <p><strong>TUN 模式工作原理：</strong></p>
+                    <ol style="margin: 1rem 0; color: var(--text-secondary);">
+                        <li>创建虚拟网卡 utun，分配 IP 198.18.0.1</li>
+                        <li>拦截系统所有出站流量</li>
+                        <li>根据规则决定：直连 / 代理 / 拦截</li>
+                        <li>对需要代理的流量，转发到远程节点</li>
+                    </ol>
+                    <p style="color: var(--text-secondary);">
+                        <strong>日志位置：</strong><code>~/Library/Application Support/io.github.clash-verge-rev.clash-verge-rev/logs/</code>
+                    </p>
+                `
+            },
+            proxy: {
+                title: '🔴 AI 代理节点（故障点）',
+                content: `
+                    <p><strong>故障节点信息：</strong></p>
+                    <div class="code-block" style="margin: 1rem 0;">
+                        <span class="error">节点地址：96075c3.ikauqh.sbs:20262</span><br>
+                        <span class="error">IP 地址：103.85.87.115:20262</span><br>
+                        <span class="error">错误：i/o timeout（连接超时）</span>
+                    </div>
+                    <p style="color: var(--text-secondary);">
+                        <strong>原因：</strong>该节点可能已经下线、被封锁、或网络不可达。所有匹配 AI 策略组的流量都被路由到这里，因此全部失败。
+                    </p>
+                    <p style="color: var(--accent-warning); margin-top: 1rem;">
+                        <strong>解决：</strong>在 Clash Verge 的「代理」页面，找到 AI 策略组，切换到其他节点。
+                    </p>
+                `
+            },
+            gemini: {
+                title: '🤖 Gemini（目标网站）',
+                content: `
+                    <p><strong>域名解析过程：</strong></p>
+                    <ol style="margin: 1rem 0; color: var(--text-secondary);">
+                        <li>浏览器请求 gemini.google.com</li>
+                        <li>Clash DNS 返回 Fake-IP：198.18.1.191</li>
+                        <li>流量被 TUN 拦截，匹配规则：DOMAIN-SUFFIX,google.com → AI 组</li>
+                        <li>尝试通过 AI 节点连接 → 超时</li>
+                    </ol>
+                    <p style="color: var(--text-secondary);">
+                        <strong>注意：</strong>Google 能打开是因为它被路由到了另一个正常的节点（可能是全球直连或 Google 组的其他可用节点）。
+                    </p>
+                `
+            }
+        };
+
+        function showNodeDetail(node) {
+            const detail = nodeDetails[node];
+            document.getElementById('nodeDetail').innerHTML = `
+                <h3>${detail.title}</h3>
+                ${detail.content}
+            `;
+        }
+
+        // Tab 切换
+        function switchTab(tabId) {
+            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+            document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+            event.target.classList.add('active');
+            document.getElementById('tab-' + tabId).classList.add('active');
+        }
+
+        // 流程步骤展开/收起
+        function toggleStep(element) {
+            element.classList.toggle('expanded');
+        }
+
+        // 终端命令模拟
+        const commands = {
+            ping: [
+                { type: 'command', text: 'ping -c 4 google.com' },
+                { type: 'output', text: 'PING google.com (198.18.1.56): 56 data bytes' },
+                { type: 'output', text: '64 bytes from 198.18.1.56: icmp_seq=0 ttl=64 time=12.3 ms' },
+                { type: 'output', text: '64 bytes from 198.18.1.56: icmp_seq=1 ttl=64 time=11.8 ms' },
+                { type: 'output', text: '64 bytes from 198.18.1.56: icmp_seq=2 ttl=64 time=12.1 ms' },
+                { type: 'output', text: '64 bytes from 198.18.1.56: icmp_seq=3 ttl=64 time=11.9 ms' },
+                { type: 'success', text: '--- google.com ping statistics ---' },
+                { type: 'success', text: '4 packets transmitted, 4 received, 0% packet loss' }
+            ],
+            curl: [
+                { type: 'command', text: 'curl -v https://gemini.google.com 2>&1 | head -20' },
+                { type: 'output', text: '* Host gemini.google.com:443 was resolved.' },
+                { type: 'output', text: '* IPv4: 198.18.1.191' },
+                { type: 'output', text: '* Trying 198.18.1.191:443...' },
+                { type: 'output', text: '* Connected to gemini.google.com' },
+                { type: 'output', text: '* ALPN: curl offers h2,http/1.1' },
+                { type: 'error', text: '* LibreSSL SSL_connect: SSL_ERROR_SYSCALL' },
+                { type: 'error', text: '* Closing connection' },
+                { type: 'error', text: 'curl: (35) SSL_ERROR_SYSCALL' }
+            ],
+            traceroute: [
+                { type: 'command', text: 'traceroute -m 5 gemini.google.com' },
+                { type: 'output', text: 'traceroute to gemini.google.com (198.18.1.191), 5 hops max' },
+                { type: 'output', text: ' 1  198.18.0.1 (198.18.0.1)  0.5 ms  0.3 ms  0.4 ms' },
+                { type: 'output', text: ' 2  * * *' },
+                { type: 'output', text: ' 3  * * *' },
+                { type: 'output', text: ' 4  * * *' },
+                { type: 'output', text: ' 5  * * *' },
+                { type: 'error', text: 'Connection times out after hop 1 - 代理节点无响应' }
+            ]
+        };
+
+        function runCommand(cmd) {
+            const terminal = document.getElementById('terminal');
+            const lines = commands[cmd];
+            
+            lines.forEach((line, index) => {
+                setTimeout(() => {
+                    const div = document.createElement('div');
+                    div.className = 'terminal-line';
+                    
+                    if (line.type === 'command') {
+                        div.innerHTML = `<span class="terminal-prompt">$</span> <span class="terminal-command">${line.text}</span>`;
+                    } else if (line.type === 'output') {
+                        div.innerHTML = `<span class="terminal-output">${line.text}</span>`;
+                    } else if (line.type === 'success') {
+                        div.innerHTML = `<span class="terminal-success">${line.text}</span>`;
+                    } else if (line.type === 'error') {
+                        div.innerHTML = `<span class="terminal-error">${line.text}</span>`;
+                    }
+                    
+                    terminal.appendChild(div);
+                    terminal.scrollTop = terminal.scrollHeight;
+                }, index * 200);
+            });
+        }
+
+        function clearTerminal() {
+            document.getElementById('terminal').innerHTML = `
+                <div class="terminal-line">
+                    <span class="terminal-prompt">$</span>
+                    <span class="terminal-command">终端已清空。点击上方按钮运行命令。</span>
+                </div>
+            `;
+        }
+    </script>
+</body>
+</html>
